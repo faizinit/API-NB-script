@@ -1,0 +1,60 @@
+1. Executive/Overview (landing page)
+Total requests screened (count) over selectable time range (today/7d/30d/custom)
+SAFE vs REJECTED split (count + %), as a trend line and a single stat
+Rejection rate trend (line/area chart over time) — spot spikes
+Avg / p50 / p95 / p99 latency (ms) across all requests
+Active vs inactive business applications count
+Top-line error rate (5xx / 4xx) separate from normal REJECTED decisions
+Requests-per-minute/hour live counter (near-real-time feed)
+2. Per-Application (Business Application) view
+List/table of all applications: name, project_id, client_id, is_active, created_at
+Drill-down per application: request volume, SAFE/REJECTED ratio, latency, error rate
+Leaderboard: top applications by volume, by rejection rate, by error rate
+Toggle/status indicator for active vs disabled applications
+Last-seen / last-activity timestamp per application (detect dead or silent integrations)
+3. Screening / Decision Analytics (from agent_requests)
+Breakdown by decision (SAFE/REJECTED)
+Breakdown by detected_by stage: input_structure, regex_detect, model_detect, character_length, timeout
+Helps know which layer is catching the most — tune regex vs model
+Regex rule hit frequency (which rule_ids fire most) — identify noisy or dead rules
+Model score distribution (histogram) for model-flagged requests — see how confident the model is near the threshold
+Input length distribution / outliers (requests near max_input_chars)
+Latency breakdown by detection stage (regex should be instant, model slower) — catch stage-level slowness
+Timeout rate trend (DetectedBy.TIMEOUT) — model/service health signal
+process_id usage per project (sequence gaps, duplicates attempted → ties to 409 conflicts)
+4. Rejected-at-the-gate Analytics (from rejected_reasons, pre-auth)
+Count/trend of pre-auth rejections by reason: payload_too_large, forbidden
+Table of recent rejected requests with project_id (may be null/unverified), timestamp, latency
+Forbidden attempts (projectId mismatch) — potential misconfiguration or spoofing attempts, flaggable for security review
+Payload-too-large trend — may indicate a client bug or abuse
+5. Error & Exception Monitoring (from exceptions.py error codes)
+Error rate by status code: 400 (validation_error), 401 (unauthorized), 403 (forbidden), 409 (duplicate_process_id), 413 (payload_too_large), 500 (internal_error), 503 (service_unavailable — model down), 504 (gateway_timeout — screening timeout)
+Time-series chart per error code so spikes are visible (e.g., sudden 503s = model outage)
+401/403 trend per application — repeated auth failures could mean bad credentials or an attack
+409 duplicate process_id trend per application — client-side bug signal
+Validation error detail table (field + message) — most common malformed-payload fields
+Alert-worthy thresholds (visual flags): e.g., 503/504 rate > X%, or error rate spike vs rolling baseline
+6. Live/Recent Activity Feed
+Real-time (or near-real-time) stream/table of latest requests: project_id, decision, detected_by, latency, timestamp
+Real-time stream of rejected_reasons and raised exceptions
+Filterable by application, decision, detected_by, status code, date range
+Expandable row to see input_length, model_score, rule_id (never the raw input_text, to protect sensitive/PII content)
+7. Security/Abuse Signals
+Spike detection: sudden surge of REJECTED or 403/413 from one project_id — possible attack or misbehaving client
+Heatmap/table: project_id × rejection reason — which clients trigger which defenses most
+Repeated "forbidden" (projectId mismatch) attempts clustering — potential credential leakage or spoofing
+8. Operational Health
+Model availability status (derived from ServiceUnavailableError/503 rate) — up/down indicator
+Screening timeout rate — model latency health
+Database write health (if logging itself fails, that's a separate alert — not currently modeled but worth a note)
+SLA view: % requests under a target latency threshold
+9. Filters & Controls (cross-cutting, apply to all views)
+Date/time range picker
+Filter by application/project_id
+Filter by decision (SAFE/REJECTED)
+Filter by detected_by / rejection reason / HTTP status code
+Export to CSV for any table/chart
+10. Admin/Config visibility (read-only)
+List of active regex rules (regex_rules.py) and which are currently enabled — correlate with hit-rate stats in section 3
+Current config thresholds (max_input_chars, model timeout_seconds) displayed for reference next to related stats
+This maps every table (applications, agent_requests, rejected_reasons), every enum (Decision, DetectedBy, RejectionReason), and every exception type in exceptions.py to a dashboard surface, so nothing logged in the project goes unrepresented
